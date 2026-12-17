@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = ""
     ADMIN_PASSWORD: str = ""
 
-    CORS_ORIGINS: str = "http://localhost:5173"
+    CORS_ORIGINS: str = "*"
 
     QUOTA_PDFS_PER_USER: int = 3
     QUOTA_PDF_MB: int = 10
