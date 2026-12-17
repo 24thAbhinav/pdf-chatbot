@@ -183,14 +183,15 @@ Before running the project, ensure you have the following installed on your mach
    node --version
    npm --version
    ```
-3. **PostgreSQL** (running locally on port `5432`):
+3. **PostgreSQL** (running locally on port `5432`) with the **pgvector** extension:
    ```bash
    # macOS (Homebrew)
    brew install postgresql@16
    brew services start postgresql@16
+   brew install pgvector   # or build it for your Postgres version
    ```
-4. **Ollama**:
-   - Download and install from [ollama.com](https://ollama.com/).
+4. **OpenCode Console** account for model inference:
+   - Sign in at [opencode.ai/console](https://opencode.ai/console) and create an API key.
 
 ---
 
@@ -210,17 +211,9 @@ psql -c "CREATE DATABASE pdf_chatbot;"
 
 ---
 
-### 2. Ollama LLM Setup
+### 2. Model Inference Setup (OpenCode Console)
 
-Pull the lightweight `gemma2:2b` model and ensure the daemon is running:
-
-```bash
-# Pull the model (~1.6GB)
-ollama pull gemma2:2b
-
-# Start the Ollama server (keep running or verify service status)
-ollama serve
-```
+Create an API key in the [OpenCode Console](https://opencode.ai/console) and put it in `backend/.env` as `OPENCODE_API_KEY`. Chat and embedding requests go to the Console's OpenAI-compatible endpoints (`https://opencode.ai/inference/openai/v1`).
 
 ---
 
@@ -235,16 +228,22 @@ cd backend
 cp .env.example .env
 ```
 
-Edit `.env` to match your local PostgreSQL credentials:
+Edit `.env` with your PostgreSQL credentials, your `OPENCODE_API_KEY`, a `JWT_SECRET`, and the admin account:
 ```env
 DATABASE_URL=postgresql+psycopg2://<your-username>:<your-password>@localhost:5432/pdf_chatbot
+OPENCODE_API_KEY=sk-...
+JWT_SECRET=<long-random-string>
+ADMIN_EMAIL=you@example.com
+ADMIN_PASSWORD=<your-admin-password>
 ```
+
+See `backend/.env.example` for every option (quota limits, CORS origins, model names).
 
 Install backend dependencies and run the server:
 
 ```bash
 # Run server with auto-reload (tables will be created automatically on first run)
-uv run uvicorn main:app --reload
+uv run uvicorn app.main:app --reload
 ```
 
 The API will be live at `http://127.0.0.1:8000`.
@@ -275,18 +274,30 @@ The application will be accessible at **`http://localhost:5173`**.
 pdf-chatbot/
 ├── README.md               # Project documentation & architecture diagrams
 ├── backend/
-│   ├── main.py             # FastAPI routes & exception handling
-│   ├── models.py           # SQLModel database schemas (PDF, Message)
-│   ├── database.py         # DB connection & session dependency
-│   ├── rag.py              # Ingestion, embeddings, FAISS & ChatOllama
-│   ├── utils.py            # File helpers, paths & response envelopes
+│   ├── app/
+│   │   ├── main.py         # FastAPI app, middleware, exception handling
+│   │   ├── api/
+│   │   │   ├── deps.py     # Ownership-checked resource lookups
+│   │   │   ├── responses.py
+│   │   │   └── routes/     # auth.py, pdfs.py, chats.py
+│   │   ├── core/
+│   │   │   ├── config.py   # Environment-driven settings
+│   │   │   ├── database.py # DB engine, pgvector setup & session dependency
+│   │   │   ├── quotas.py   # Per-user usage limits (admin bypass)
+│   │   │   └── security.py # Password hashing, JWT, current-user dependency, admin seeding
+│   │   ├── models/        # SQLModel schemas (user, document, chat, usage)
+│   │   ├── schemas/       # Request payload models
+│   │   └── services/      # llm.py (Console client), rag.py (ingest/retrieve)
+│   ├── tests/              # pytest suite
 │   ├── pyproject.toml      # Backend dependencies
-│   ├── .env.example        # Environment variables template
-│   ├── uploads/            # Raw PDF files (named by PDF ID: uploads/<id>.pdf)
-│   └── vectorstores/       # Persisted FAISS vector indexes (vectorstores/<id>/)
+│   ├── Dockerfile          # Backend container image
+│   └── .env.example        # Environment variables template
 └── frontend/
     ├── src/
-    │   ├── App.tsx         # Dashboard (PDF list + Upload) & Chat views
+    │   ├── App.tsx         # View routing (login → home → chats → chat)
+    │   ├── api.ts          # Axios instance with auth token handling
+    │   ├── auth.tsx        # Auth provider
+    │   ├── components/     # Login, Home, Chats, Chat views
     │   ├── App.css         # Dark theme & component styling
     │   └── main.tsx        # React entrypoint
     ├── package.json        # Frontend dependencies
@@ -300,10 +311,17 @@ pdf-chatbot/
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/health` | Health check endpoint |
-| `GET` | `/pdfs` | List all uploaded PDFs ordered by newest first |
-| `POST` | `/upload` | Upload & index a PDF document (`multipart/form-data`) |
-| `GET` | `/chat/{id}` | Fetch previous messages for a PDF |
-| `POST` | `/chat?id={id}` | Query the PDF with conversation history |
+| `POST` | `/auth/register` | Create an account, returns a JWT |
+| `POST` | `/auth/login` | Log in, returns a JWT |
+| `GET` | `/me` | Current user |
+| `GET` | `/pdfs` | List the current user's PDFs, newest first |
+| `POST` | `/upload` | Upload & index a PDF (`multipart/form-data`, quota-checked) |
+| `POST` | `/chats` | Create a chat for a PDF (`{pdf_id}`) |
+| `GET` | `/chats?pdf_id=` | List the current user's chats |
+| `GET` | `/chats/{id}/messages` | Fetch a chat's message history |
+| `POST` | `/chats/{id}/messages` | Ask a question (`{query}`), quota-checked |
+
+All routes except `/health`, `/auth/*` require `Authorization: Bearer <token>`.
 
 ---
 
@@ -318,6 +336,17 @@ All API responses follow a uniform envelope format:
   "data": { ... }
 }
 ```
+
+---
+
+## Deployment (public URL)
+
+1. **Database** → create a Neon (or Supabase/any) Postgres and run `CREATE EXTENSION IF NOT EXISTS vector;`. Set `DATABASE_URL`.
+2. **Backend** → deploy `backend/` to Render/Railway/Fly with the included `Dockerfile`. No volume is needed: PDFs, chunks and chats all live in Postgres. Set every variable from `.env.example`, especially `OPENCODE_API_KEY`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `CORS_ORIGINS=https://<your-frontend-domain>`.
+3. **Frontend** → deploy `frontend/` to Vercel/Netlify with `VITE_API_URL=https://<your-backend-domain>`.
+4. Share the frontend URL; users sign up themselves, and the admin account has unlimited quotas.
+
+Per-user limits (`QUOTA_*`) protect your inference credits; admins are exempt.
 
 ---
 

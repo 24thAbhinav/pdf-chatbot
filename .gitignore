@@ -33,17 +33,21 @@ backend/venv/
 backend/env/
 backend/ENV/
 backend/.env
-backend/__pycache__/
-backend/*.pyc
-backend/*.pyo
-backend/*.pyd
-backend/.pytest_cache/
 backend/.venv/
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/vectorstores/
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
 # General logs and caches
 *.log
 logs/
 .cache/
+docs
+tests
