@@ -3,10 +3,14 @@ uvicorn
 python-dotenv
 pydantic-settings
 
-langchain
-langchain-community
-langchain-openai
+sqlmodel
+psycopg2-binary
+pgvector
 
-yt-dlp
-youtube-transcript-api
+openai
+pyjwt
+pwdlib[argon2]
+
+langchain-text-splitters
 pypdf
+python-multipart
