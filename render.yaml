@@ -15,7 +15,7 @@ services:
       - key: OPENCODE_BASE_URL
         value: https://opencode.ai/inference/openai/v1
       - key: CHAT_MODEL
-        value: gpt-5-nano
+        value: gpt-5.4-nano
       - key: EMBEDDING_MODEL
         value: text-embedding-3-small
       - key: EMBEDDING_DIMENSIONS

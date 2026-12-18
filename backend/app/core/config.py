@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     OPENCODE_API_KEY: str = ""
     OPENCODE_BASE_URL: str = "https://opencode.ai/inference/openai/v1"
-    CHAT_MODEL: str = "gpt-5-nano"
+    CHAT_MODEL: str = "gpt-5.4-nano"
     EMBEDDING_MODEL: str = "text-embedding-3-small"
     EMBEDDING_DIMENSIONS: int = 1536
 
