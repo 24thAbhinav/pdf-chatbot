@@ -29,7 +29,7 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: CORS_ORIGINS
-        value: "*"
+        value: https://docuchat-web-tncr.onrender.com
       - key: QUOTA_PDFS_PER_USER
         value: "3"
       - key: QUOTA_PDF_MB
