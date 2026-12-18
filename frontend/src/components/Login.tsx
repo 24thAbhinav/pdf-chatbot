@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Loader2, Lock, Mail } from 'lucide-react';
 import { apiErrorMessage } from '../api';
 import { useAuth } from '../auth-context';
+import LogoMark from './LogoMark';
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -42,9 +43,7 @@ export default function Login() {
       <div className="login-card">
         <div className="logo-section">
           <div className="logo-icon-wrapper">
-            <svg viewBox="0 0 75 65" fill="none" xmlns="http://www.w3.org/2000/svg" className="logo-icon animate-pulse">
-              <path d="M37.5 0L75 65H0L37.5 0Z" fill="currentColor" />
-            </svg>
+            <LogoMark className="logo-icon animate-pulse" />
           </div>
           <h1>DocuChat</h1>
         </div>
